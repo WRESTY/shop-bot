@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Магазин</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        /* --- СТИЛИ (CSS) --- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--tg-theme-bg-color, #fff); /* Цвет фона как в телеге */
+            color: var(--tg-theme-text-color, #000); /* Цвет текста как в телеге */
+            margin: 0;
+            padding: 10px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        /* Сетка товаров */
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr); /* 2 товара в ряд */
+            gap: 10px;
+        }
+
+        .product-card {
+            background-color: var(--tg-theme-secondary-bg-color, #f5f5f5);
+            border-radius: 10px;
+            padding: 10px;
+            text-align: center;
+            position: relative;
+        }
+
+        .product-img {
+            width: 80px;
+            height: 80px;
+            background: #ccc; /* Заглушка для фото */
+            border-radius: 8px;
+            margin: 0 auto 10px;
+            display: block;
+        }
+
+        .price {
+            font-weight: bold;
+            color: var(--tg-theme-link-color, #2481cc);
+        }
+
+        /* Кнопки */
+        .btn-add {
+            margin-top: 8px;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 8px;
+            background-color: var(--tg-theme-button-color, #2481cc);
+            color: var(--tg-theme-button-text-color, #fff);
+            font-size: 14px;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        .btn-add:active {
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h2>Каталог товаров</h2>
+        <p>Синхронизировано с 1С</p>
+    </div>
+
+    <div class="products-grid" id="products-container"></div>
+
+    <script>
+        /* --- ЛОГИКА (JS) --- */
+        
+        // 1. Инициализация Telegram Web App
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Растянуть на весь экран
+        
+        // Основная кнопка (та, что снизу)
+        const mainBtn = tg.MainButton;
+        mainBtn.setText("Оформить заказ");
+        mainBtn.textColor = "#FFFFFF";
+        mainBtn.color = "#2cab37"; // Зеленый цвет
+
+        // 2. Данные товаров (В будущем здесь будет fetch запрос к вашему Python серверу)
+        const products = [
+            {id: 1, name: "Товар из 1С №1", price: 1500},
+            {id: 2, name: "Товар из 1С №2", price: 2300},
+            {id: 3, name: "Бонусный товар", price: 500},
+            {id: 4, name: "Набор для самовывоза", price: 990},
+            {id: 5, name: "Товар №5", price: 1200},
+            {id: 6, name: "Товар №6", price: 3000}
+        ];
+
+        // Корзина
+        let cart = {};
+
+        // 3. Функция отрисовки товаров
+        function renderProducts() {
+            const container = document.getElementById('products-container');
+            container.innerHTML = ""; // Очистить
+
+            products.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'product-card';
+                card.innerHTML = `
+                    <div class="product-img"></div>
+                    <div>${item.name}</div>
+                    <div class="price">${item.price} ₽</div>
+                    <button class="btn-add" onclick="addToCart(${item.id})">
+                        В корзину
+                    </button>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // 4. Добавление в корзину
+        window.addToCart = function(id) {
+            if (!cart[id]) cart[id] = 0;
+            cart[id]++;
+            updateMainButton();
+            
+            // Вибрация при нажатии (Haptic Feedback)
+            tg.HapticFeedback.impactOccurred('light');
+        }
+
+        // 5. Обновление Главной кнопки
+        function updateMainButton() {
+            let totalItems = Object.values(cart).reduce((a, b) => a + b, 0);
+            
+            if (totalItems > 0) {
+                mainBtn.setText(`Оформить заказ (${totalItems} шт.)`);
+                mainBtn.show(); // Показываем кнопку только если есть товары
+            } else {
+                mainBtn.hide();
+            }
+        }
+
+        // 6. Обработка клика по "Оформить заказ"
+        Telegram.WebApp.onEvent('mainButtonClicked', function(){
+            // Собираем данные для отправки боту
+            const data = JSON.stringify({
+                cart: cart,
+                action: "checkout"
+            });
+            
+            // Отправляем данные боту (Python поймает их как message.web_app_data)
+            tg.sendData(data); 
+        });
+
+        // Запуск
+        renderProducts();
+
+    </script>
+</body>
+</html>
