@@ -3,162 +3,214 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Магазин</title>
+    <title>DenshiHookah</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
-        /* --- СТИЛИ (CSS) --- */
+        :root {
+            --bg-color: #000000;
+            --card-bg: #1a1a1a;
+            --text-color: #ffffff;
+            --accent-color: #ff0000; /* Красный */
+            --secondary-text: #b1b1b1;
+        }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--tg-theme-bg-color, #fff); /* Цвет фона как в телеге */
-            color: var(--tg-theme-text-color, #000); /* Цвет текста как в телеге */
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             margin: 0;
-            padding: 10px;
+            padding: 0;
+            user-select: none;
         }
 
-        .header {
+        header {
+            padding: 20px;
             text-align: center;
-            margin-bottom: 20px;
+            border-bottom: 2px solid var(--accent-color);
+            position: sticky;
+            top: 0;
+            background: var(--bg-color);
+            z-index: 10;
         }
 
-        /* Сетка товаров */
-        .products-grid {
+        header h1 {
+            margin: 0;
+            font-size: 24px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        header span {
+            color: var(--accent-color);
+        }
+
+        /* Список товаров */
+        #catalog {
             display: grid;
-            grid-template-columns: repeat(2, 1fr); /* 2 товара в ряд */
-            gap: 10px;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            padding: 15px;
+            padding-bottom: 100px; /* Отступ под кнопку */
         }
 
         .product-card {
-            background-color: var(--tg-theme-secondary-bg-color, #f5f5f5);
-            border-radius: 10px;
+            background: var(--card-bg);
+            border-radius: 12px;
             padding: 10px;
-            text-align: center;
-            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border: 1px solid #333;
         }
 
         .product-img {
-            width: 80px;
-            height: 80px;
-            background: #ccc; /* Заглушка для фото */
-            border-radius: 8px;
-            margin: 0 auto 10px;
-            display: block;
-        }
-
-        .price {
-            font-weight: bold;
-            color: var(--tg-theme-link-color, #2481cc);
-        }
-
-        /* Кнопки */
-        .btn-add {
-            margin-top: 8px;
-            padding: 8px 16px;
-            border: none;
-            border-radius: 8px;
-            background-color: var(--tg-theme-button-color, #2481cc);
-            color: var(--tg-theme-button-text-color, #fff);
-            font-size: 14px;
-            cursor: pointer;
             width: 100%;
+            aspect-ratio: 1/1;
+            background: #2a2a2a;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            object-fit: cover;
         }
 
-        .btn-add:active {
-            opacity: 0.8;
+        .product-name {
+            font-size: 14px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 5px;
+            height: 34px;
+            overflow: hidden;
+        }
+
+        .product-price {
+            color: var(--accent-color);
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .add-btn {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 6px;
+            width: 100%;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .add-btn:active {
+            opacity: 0.7;
+        }
+
+        /* Корзина (простой вид) */
+        .cart-status {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            background: var(--card-bg);
+            padding: 15px;
+            display: none; /* Покажет JS */
+            box-sizing: border-box;
+            border-top: 1px solid var(--accent-color);
         }
     </style>
 </head>
 <body>
 
-    <div class="header">
-        <h2>Каталог товаров</h2>
-        <p>Синхронизировано с 1С</p>
+<header>
+    <h1>Denshi<span>Hookah</span></h1>
+</header>
+
+<div id="catalog">
     </div>
 
-    <div class="products-grid" id="products-container"></div>
+<script>
+    const tg = window.Telegram.WebApp;
+    tg.expand(); // Разворачиваем на весь экран
 
-    <script>
-        /* --- ЛОГИКА (JS) --- */
-        
-        // 1. Инициализация Telegram Web App
-        const tg = window.Telegram.WebApp;
-        tg.expand(); // Растянуть на весь экран
-        
-        // Основная кнопка (та, что снизу)
-        const mainBtn = tg.MainButton;
-        mainBtn.setText("Оформить заказ");
-        mainBtn.textColor = "#FFFFFF";
-        mainBtn.color = "#2cab37"; // Зеленый цвет
+    // Цвета темы Telegram (автоматически)
+    tg.setHeaderColor(tg.themeParams.bg_color || '#000000');
 
-        // 2. Данные товаров (В будущем здесь будет fetch запрос к вашему Python серверу)
-        const products = [
-            {id: 1, name: "Товар из 1С №1", price: 1500},
-            {id: 2, name: "Товар из 1С №2", price: 2300},
-            {id: 3, name: "Бонусный товар", price: 500},
-            {id: 4, name: "Набор для самовывоза", price: 990},
-            {id: 5, name: "Товар №5", price: 1200},
-            {id: 6, name: "Товар №6", price: 3000}
-        ];
+    // Моковые данные (потом это будет приходить из 1С)
+    const products = [
+        { id: "101", name: "Darkside Core - Falling Star", price: 900, img: "https://via.placeholder.com/150/000000/ff0000?text=Tobacco" },
+        { id: "102", name: "Musthave - Pinkman", price: 850, img: "https://via.placeholder.com/150/000000/ff0000?text=Musthave" },
+        { id: "103", name: "Кальян Alpha Hookah X", price: 7500, img: "https://via.placeholder.com/150/000000/ff0000?text=Hookah" },
+        { id: "104", name: "Уголь Coco Loco 25мм", price: 400, img: "https://via.placeholder.com/150/000000/ff0000?text=Charcoal" },
+    ];
 
-        // Корзина
-        let cart = {};
+    let cart = {};
 
-        // 3. Функция отрисовки товаров
-        function renderProducts() {
-            const container = document.getElementById('products-container');
-            container.innerHTML = ""; // Очистить
+    const catalogEl = document.getElementById('catalog');
 
-            products.forEach(item => {
-                const card = document.createElement('div');
-                card.className = 'product-card';
-                card.innerHTML = `
-                    <div class="product-img"></div>
-                    <div>${item.name}</div>
-                    <div class="price">${item.price} ₽</div>
-                    <button class="btn-add" onclick="addToCart(${item.id})">
-                        В корзину
-                    </button>
-                `;
-                container.appendChild(card);
-            });
-        }
-
-        // 4. Добавление в корзину
-        window.addToCart = function(id) {
-            if (!cart[id]) cart[id] = 0;
-            cart[id]++;
-            updateMainButton();
-            
-            // Вибрация при нажатии (Haptic Feedback)
-            tg.HapticFeedback.impactOccurred('light');
-        }
-
-        // 5. Обновление Главной кнопки
-        function updateMainButton() {
-            let totalItems = Object.values(cart).reduce((a, b) => a + b, 0);
-            
-            if (totalItems > 0) {
-                mainBtn.setText(`Оформить заказ (${totalItems} шт.)`);
-                mainBtn.show(); // Показываем кнопку только если есть товары
-            } else {
-                mainBtn.hide();
-            }
-        }
-
-        // 6. Обработка клика по "Оформить заказ"
-        Telegram.WebApp.onEvent('mainButtonClicked', function(){
-            // Собираем данные для отправки боту
-            const data = JSON.stringify({
-                cart: cart,
-                action: "checkout"
-            });
-            
-            // Отправляем данные боту (Python поймает их как message.web_app_data)
-            tg.sendData(data); 
+    // Функция отрисовки каталога
+    function renderCatalog() {
+        catalogEl.innerHTML = '';
+        products.forEach(product => {
+            const card = document.createElement('div');
+            card.className = 'product-card';
+            card.innerHTML = `
+                <img src="${product.img}" class="product-img">
+                <div class="product-name">${product.name}</div>
+                <div class="product-price">${product.price} ₽</div>
+                <button class="add-btn" onclick="addToCart('${product.id}')">В КОРЗИНУ</button>
+            `;
+            catalogEl.appendChild(card);
         });
+    }
 
-        // Запуск
-        renderProducts();
+    // Логика корзины
+    function addToCart(id) {
+        if (cart[id]) {
+            cart[id].count += 1;
+        } else {
+            const p = products.find(i => i.id === id);
+            cart[id] = { ...p, count: 1 };
+        }
+        
+        tg.HapticFeedback.impactOccurred('medium'); // Вибрация
+        updateMainButton();
+    }
 
-    </script>
+    function updateMainButton() {
+        const totalItems = Object.values(cart).reduce((sum, item) => sum + item.count, 0);
+        const totalPrice = Object.values(cart).reduce((sum, item) => sum + (item.price * item.count), 0);
+
+        if (totalItems > 0) {
+            tg.MainButton.text = `ОФОРМИТЬ ЗАКАЗ: ${totalPrice} ₽`;
+            tg.MainButton.show();
+            tg.MainButton.setParams({
+                color: '#ff0000',
+                text_color: '#ffffff'
+            });
+        } else {
+            tg.MainButton.hide();
+        }
+    }
+
+    // Событие нажатия на главную кнопку (Оплата)
+    tg.onEvent('mainButtonClicked', function() {
+        // Подготавливаем данные для 1С
+        const orderData = {
+            user: tg.initDataUnsafe.user, // Данные пользователя (ID, имя)
+            items: cart,
+            total: Object.values(cart).reduce((sum, item) => sum + (item.price * item.count), 0)
+        };
+
+        // ВАЖНО: Тут будет запрос к 1С. Пока просто выводим сообщение.
+        tg.showConfirm(`Отправить заказ на сумму ${orderData.total} ₽?`, (ok) => {
+            if (ok) {
+                // Здесь будет ваш fetch к 1С
+                console.log("Данные для 1С:", orderData);
+                tg.sendData(JSON.stringify(orderData)); // Отправляет данные обратно боту
+                tg.close();
+            }
+        });
+    });
+
+    renderCatalog();
+</script>
+
 </body>
 </html>
